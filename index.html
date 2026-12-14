@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#072b2a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="마운자로 기록"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23072b2a%27/%3E%3Cpath d=%27M32 12l16 9v20l-16 9-16-9V21z%27 fill=%27none%27 stroke=%27%2335e0b2%27 stroke-width=%274%27/%3E%3C/svg%3E">
+<title>마운자로 기록장</title>
+<meta name="description" content="주 1회 피하주사 약을 맞는 사람이 자기 휴대폰에 체중과 주사 기록을 저장하는 기록장. 처음에 키, 시작 체중, 목표 체중, 용량, 시작일, 주사 요일을 넣으면 체중 추세와 두 날짜 사이 변화율, 목표 도달 예상일, BMI, 다음 주사일과 부위 순서, 예상 혈중 농도 곡선을 보여 준다. 글씨와 입력칸이 큰 어두운 청록색 화면으로, 휴대폰에서도 쓰기 쉽다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--deep:#072b2a;--deep2:#0b3a38;--mint:#35e0b2;--coral:#ff5a3c;--amber:#ffc247;--hi:#eafff8;--himut:#a9d6cc;--grid:rgba(53,224,178,.06);
+--bg:light-dark(#f2f6f5,#081312);--card:light-dark(#ffffff,#0f1f1d);--ink:light-dark(#0c1a19,#e6f1ee);--mut:light-dark(#4f625f,#9cb3ae);--line:light-dark(#d4e0dc,#1d3330);
+--acc:light-dark(#0b8f73,#35e0b2);--accbg:light-dark(#e3f6f0,#123630)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.w{max-width:1180px;margin:0 auto;padding:0 16px}
+.lab{background-color:var(--deep);color:var(--hi);background-image:linear-gradient(to bottom,transparent 0,var(--deep) 200px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:100% 100%,32px 32px,32px 32px;background-repeat:no-repeat,repeat,repeat;padding:24px 0}
+h1{font-size:clamp(34px,7vw,50px);line-height:1.05;margin:0;font-weight:700}
+h1 small{display:block;font-size:18px;font-weight:500;color:var(--himut);margin-top:10px;line-height:1.4}
+.status{display:flex;gap:14px;align-items:center;margin-top:18px;border-radius:18px;padding:16px 18px;background:var(--deep2);border:1px solid rgba(53,224,178,.25)}
+.status .big{font-size:clamp(23px,5vw,30px);font-weight:700;line-height:1.25}
+.status p{margin:4px 0 0;color:var(--himut);font-size:17px}
+.status.due{background:var(--mint);color:#04231f;border-color:var(--mint)}.status.due p{color:#0b3a33}
+.status.late{background:var(--amber);color:#2a1d00;border-color:var(--amber)}.status.late p{color:#3d2b00}
+.status.skip{background:var(--coral);color:#fff;border-color:var(--coral)}.status.skip p{color:#fff}
+.mol{width:54px;height:54px;flex:none}
+@media(max-width:480px){.mol{display:none}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:16px 0;background:rgba(53,224,178,.22);border-radius:18px;overflow:hidden}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--deep);padding:14px 16px}
+.kpi b{display:block;font-size:clamp(26px,5vw,36px);font-weight:600;line-height:1.1;color:var(--hi)}
+.kpi b small{font-size:15px;font-weight:500;color:var(--himut);margin-left:4px}
+.kpi span{font-size:15px;color:var(--himut)}
+.kpi.m b{color:var(--mint)}
+.plot{position:relative}
+.plot h2{font-size:22px;margin:0;font-weight:700}
+.plot .sub{margin:2px 0 8px;font-size:15px;color:var(--himut)}
+svg.ch{display:block;width:100%;height:320px;touch-action:pan-y;cursor:crosshair}
+svg.ch text{font:13px "IBM Plex Mono",ui-monospace,monospace}
+.dk text{fill:var(--himut)}
+.lt text{fill:var(--mut)}
+.tip{position:absolute;pointer-events:none;background:#04201e;color:var(--hi);border:1px solid var(--mint);border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.45;min-width:180px;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:5}
+.tip b{display:block;font:600 22px "IBM Plex Mono",monospace;color:var(--mint)}
+.tip .t{color:var(--himut)}
+.tip.lt{background:var(--card);color:var(--ink);border-color:var(--acc)}
+.tip.lt b{color:var(--acc)}.tip.lt .t{color:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--himut);margin:6px 0 0}
+.lt .leg,.leg.lt{color:var(--mut)}
+.leg i{display:inline-block;width:20px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:20px 0 10px}
+@media(max-width:860px){.lay{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:20px;padding:20px;border:1px solid var(--line)}
+.card.full{grid-column:1/-1}
+.card h2{font-size:23px;margin:0 0 14px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card h2 span{font-size:15px;font-weight:500;color:var(--mut)}
+form{display:grid;gap:14px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:420px){.fr.st{grid-template-columns:1fr}}
+label,.lbl{font-size:16px;font-weight:500;color:var(--mut);display:grid;gap:6px}
+input,select{font:inherit;font-size:20px;height:58px;min-height:58px;line-height:1.2;-webkit-appearance:none;appearance:none;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;width:100%}
+select{padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%235a6c69' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;cursor:pointer}
+input::-webkit-date-and-time-value{text-align:left}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:inherit;font-size:19px;font-weight:700;min-height:58px;border-radius:14px;border:0;background:var(--deep);color:var(--mint);padding:8px 18px;cursor:pointer}
+:root[data-theme=dark] button.go{background:var(--mint);color:#04231f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.go{background:var(--mint);color:#04231f}}
+button.ghost{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+.msg{font-size:16px;color:var(--mut);min-height:1.2em}
+.msg.ok{color:var(--acc);font-weight:700}
+.msg.err{color:var(--coral);font-weight:700}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:700}
+.belly{display:grid;grid-template-columns:minmax(0,1fr) 60px minmax(0,1fr);grid-template-rows:auto auto;gap:8px;align-items:center;background:var(--bg);border-radius:16px;padding:12px}
+.belly .navel{grid-column:2;grid-row:1/3;display:grid;place-items:center;text-align:center;font-size:13px;color:var(--mut);line-height:1.25}
+.belly .navel i{display:block;width:18px;height:18px;border-radius:50%;border:2px solid var(--mut);margin:0 auto 4px;box-shadow:0 0 0 10px color-mix(in srgb,var(--coral) 12%,transparent)}
+.other{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+@media(max-width:600px){.other{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.site{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:8px;text-align:left;background:var(--card);color:var(--ink);border:1.5px solid var(--line);font-weight:500;font-size:16px;padding:8px 10px;min-height:64px}
+.site .n{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 18px "IBM Plex Mono",monospace;background:var(--accbg);color:var(--acc)}
+.site .n.t{font:700 15px "IBM Plex Sans KR",sans-serif}
+.site[aria-pressed=true]{border-color:var(--acc);background:var(--accbg)}
+.site[aria-pressed=true] .n{background:var(--acc);color:var(--card)}
+.site em{font-style:normal;font-size:13px;font-weight:700;display:block;line-height:1.2}
+.site em.sug{color:var(--acc)}.site em.last{color:#b07800}
+.s1{grid-column:1;grid-row:1}.s2{grid-column:3;grid-row:1}.s3{grid-column:3;grid-row:2}.s4{grid-column:1;grid-row:2}
+.sublbl{font-size:16px;font-weight:500;color:var(--mut);margin:0}
+.note{font-size:15px;color:var(--mut);margin:4px 0 0}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+.nums div{background:var(--bg);border-radius:14px;padding:12px}
+.nums b{display:block;font-size:23px;font-weight:600;line-height:1.2}
+.nums span{font-size:14px;color:var(--mut)}
+.goal{background:var(--bg);border-radius:16px;padding:14px 16px}
+.goal .gl{display:flex;justify-content:space-between;font-size:15px;color:var(--mut);gap:8px;flex-wrap:wrap}
+.gbar{height:12px;border-radius:6px;background:var(--line);margin:8px 0;overflow:hidden}
+.gbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--mint));border-radius:6px;transition:width .5s}
+.goal p{margin:6px 0 0;font-size:17px}
+.goal p b{color:var(--acc)}
+.alert{background:color-mix(in srgb,var(--amber) 22%,var(--card));border-radius:14px;padding:10px 14px;font-size:16px;margin-top:12px}
+.list{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid var(--line);font-size:17px}
+.list li:first-child{border-top:0}
+.list .d{font-size:15px;color:var(--mut)}
+.list .v{font-weight:600}
+.del{background:transparent;color:var(--mut);border:1.5px solid var(--line);min-height:44px;padding:2px 12px;font-size:15px}
+.del.arm{background:var(--coral);color:#fff;border-color:var(--coral)}
+.empty{font-size:16px;color:var(--mut);margin:4px 0 0}
+.prof{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 14px}
+.prof div{background:var(--bg);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--mut)}
+.prof b{display:block;font-size:20px;color:var(--ink);font-weight:600}
+.setup{grid-column:1/-1;border:2px solid var(--acc)}
+.setup p.lead{margin:0 0 10px;font-size:17px}
+details{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 20px;margin:0 0 16px}
+summary{font-weight:700;font-size:19px;cursor:pointer}
+details ul{margin:8px 0 0;padding-left:1.1em}details li{margin:6px 0;font-size:16px}
+.ptab{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.ptab div{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--mut)}
+.ptab b{display:block;font-size:18px;color:var(--ink)}
+a{color:var(--acc)}
+footer{padding:4px 0 30px;font-size:15px;color:var(--mut)}
+#offline{background:var(--amber);color:#2a1d00;font-size:17px;padding:10px 0;font-weight:500}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@keyframes pulse{50%{opacity:.35}}
+.nowdot{animation:pulse 2s ease-in-out infinite}
+</style></head><body>
+<div id="offline" hidden><div class="w" id="offmsg">기록을 불러오는 중이에요.</div></div>
+
+<div class="lab"><div class="w">
+<h1 id="ttl">마운자로 기록장<small id="ttlSub">체중과 주사를 기록하면 추세, 다음 주사일, 예상 혈중 농도를 계산해요. 기록은 이 휴대폰에만 저장돼요.</small></h1>
+<div class="status" id="st">
+<svg class="mol" viewBox="0 0 54 54" aria-hidden="true"><g stroke="currentColor" stroke-width="2" fill="none" opacity=".9"><path d="M27 8l15 9v18l-15 9-15-9V17z"/><path d="M27 8v-5M42 35l5 3M12 35l-5 3"/></g><circle cx="27" cy="8" r="3" fill="currentColor"/><circle cx="42" cy="35" r="3" fill="currentColor"/><circle cx="12" cy="35" r="3" fill="currentColor"/></svg>
+<div><div class="big" id="stBig">불러오는 중</div><p id="stSub"></p></div>
+</div>
+<div class="kpis">
+<div class="kpi"><b class="num" id="kW">-</b><span id="kWl">최근 체중</span></div>
+<div class="kpi"><b class="num" id="kG">-</b><span id="kGl">목표까지</span></div>
+<div class="kpi"><b class="num" id="kB">-</b><span>BMI</span></div>
+<div class="kpi m"><b class="num" id="kNow">-</b><span>지금 예상 혈중 농도</span></div>
+</div>
+<div class="plot dk" id="pkBox">
+<h2>예상 혈중 농도</h2>
+<p class="sub" id="pkSub">공개된 집단 약동학 모델로 계산한 추정치예요. 실제 측정값이 아니에요.</p>
+<svg class="ch" id="pkc" role="img" aria-label="시간에 따른 예상 혈중 농도 곡선. 누르거나 마우스를 올리면 그 시점의 값을 보여 줘요."></svg>
+<div class="tip" id="pkTip" hidden></div>
+<div class="leg"><span><i style="background:var(--mint)"></i>맞은 주사 기준</span><span><i style="background:repeating-linear-gradient(90deg,var(--mint) 0 6px,transparent 6px 10px)"></i>앞으로 7일마다 맞는다고 가정</span><span><i style="background:rgba(53,224,178,.4);height:10px;border-top:2px dashed #35e0b2;border-bottom:2px dashed #35e0b2"></i>현재 용량 정상상태 범위</span><span><i style="background:var(--coral);width:10px;height:10px;border-radius:50%"></i>지금</span></div>
+</div>
+</div></div>
+
+<main class="w">
+<div class="lay">
+
+<section class="card setup" id="setup" hidden>
+<h2 id="suTitle">처음 오셨네요, 기본 정보를 넣어 주세요<span>나중에 언제든 바꿀 수 있어요</span></h2>
+<form id="sf">
+<div class="fr st">
+<label>이름 (선택)<input type="text" id="sName" maxlength="20" placeholder="예: 엄마" autocomplete="off"></label>
+<div class="lbl">성별<div class="seg" id="sSex" role="group" aria-label="성별"><button type="button" data-v="F" aria-pressed="false">여성</button><button type="button" data-v="M" aria-pressed="false">남성</button></div></div>
+</div>
+<div class="fr st">
+<label>키 (cm)<input type="number" id="sH" step="0.1" min="120" max="220" inputmode="decimal" placeholder="예: 160" required class="num"></label>
+<label>시작 체중 (kg)<input type="number" id="sW" step="0.1" min="30" max="250" inputmode="decimal" placeholder="처음 맞기 전 체중" required class="num"></label>
+</div>
+<div class="fr st">
+<label>목표 체중 (kg)<input type="number" id="sG" step="0.1" min="30" max="250" inputmode="decimal" placeholder="예: 60" required class="num"></label>
+<label>지금 맞는 용량 (mg)<select id="sD" class="num"><option>2.5</option><option>5</option><option>7.5</option><option>10</option><option>12.5</option><option>15</option></select></label>
+</div>
+<div class="fr st">
+<label>시작일 (처음 맞은 날)<input type="date" id="sS" required class="num"></label>
+<label>주사 맞는 요일<select id="sWd"><option value="0">일요일</option><option value="1">월요일</option><option value="2">화요일</option><option value="3">수요일</option><option value="4">목요일</option><option value="5">금요일</option><option value="6">토요일</option></select></label>
+</div>
+<button class="go" id="sBtn" type="submit">저장하고 시작하기</button>
+<button class="ghost" id="sCancel" type="button" hidden>바꾸지 않고 닫기</button>
+<div class="msg" id="sMsg"></div>
+</form>
+</section>
+
+<section class="card" data-main hidden>
+<h2>체중 기록하기<span id="wTodayLbl"></span></h2>
+<form id="wf">
+<div class="fr">
+<label>체중 (kg)<input type="number" id="wKg" step="0.1" min="30" max="250" inputmode="decimal" placeholder="예: 72.4" required class="num"></label>
+<label>날짜<input type="date" id="wDate" required class="num"></label>
+</div>
+<label>메모 (선택)<input type="text" id="wNote" maxlength="80" placeholder="예: 아침 공복"></label>
+<button id="wBtn" class="go" type="submit">체중 저장</button>
+<div class="msg" id="wMsg"></div>
+</form>
+<div class="alert" id="wToday" hidden>오늘 체중을 아직 넣지 않았어요. 매일 같은 때(아침, 화장실 다녀온 뒤) 재면 추세가 더 정확해요.</div>
+<div class="nums">
+<div><b class="num" id="nChg">-</b><span id="nChgL">시작 대비</span></div>
+<div><b class="num" id="nWk">-</b><span>일주일에 (최근 3주)</span></div>
+<div><b class="num" id="nBmi">-</b><span id="nBmiL">BMI</span></div>
+</div>
+<div class="goal">
+<div class="gl"><span id="gS">시작</span><span id="gPct">0%</span><span id="gG">목표</span></div>
+<div class="gbar"><i id="gBar"></i></div>
+<p id="gTxt">기록이 3일 이상 쌓이면 목표 도달 예상일을 계산해요.</p>
+</div>
+</section>
+
+<section class="card" data-main hidden>
+<h2>주사 기록하기<span>배는 1, 2, 3, 4 순서로</span></h2>
+<form id="if">
+<div class="fr">
+<label>맞은 시각<input type="datetime-local" id="iAt" required class="num"></label>
+<label>용량 (mg)<select id="iDose" class="num"><option>2.5</option><option>5</option><option>7.5</option><option>10</option><option>12.5</option><option>15</option></select></label>
+</div>
+<p class="sublbl">맞은 자리</p>
+<div class="belly" id="belly" role="group" aria-label="배 부위, 내려다본 내 배 기준"></div>
+<div class="other" id="other" role="group" aria-label="다른 부위"></div>
+<p class="note">배는 내려다본 내 배 기준이에요. 배꼽 둘레 5 cm는 피하고, 같은 칸이라도 지난번 자리에서 조금 떨어진 곳에 놓아요. 팔 뒤쪽은 다른 사람이 놓아 줄 때 써요.</p>
+<label>메모 (선택)<input type="text" id="iNote" maxlength="80" placeholder="예: 메스꺼움 조금"></label>
+<button id="iBtn" class="go" type="submit">주사 기록 저장</button>
+<div class="msg" id="iMsg"></div>
+</form>
+</section>
+
+<section class="card full lt plot" id="wBox" data-main hidden>
+<h2>체중 변화<span>점을 누르면 값이, 누른 채 옆으로 밀면 그 사이 변화가 보여요</span></h2>
+<svg class="ch" id="wc" role="img" aria-label="날짜별 체중과 추세선, 목표선"></svg>
+<div class="tip lt" id="wTip" hidden></div>
+<div class="leg lt"><span><i style="background:var(--ink);width:9px;height:9px;border-radius:50%"></i>기록한 체중</span><span><i style="background:var(--acc)"></i>최근 3주 추세</span><span><i style="background:repeating-linear-gradient(90deg,var(--acc) 0 6px,transparent 6px 10px)"></i>추세대로 간다면</span><span><i style="background:var(--coral)"></i>목표 체중</span><span><i style="background:var(--amber);width:4px;height:12px"></i>주사한 날</span></div>
+</section>
+
+<section class="card" data-main hidden>
+<h2>체중 기록</h2>
+<ul class="list" id="wList"></ul>
+<p class="empty" id="wEmpty">아직 기록이 없어요.</p>
+</section>
+<section class="card" data-main hidden>
+<h2>주사 기록</h2>
+<ul class="list" id="iList"></ul>
+<p class="empty" id="iEmpty">아직 기록이 없어요.</p>
+</section>
+
+<section class="card full" data-main hidden>
+<h2>내 기본 정보</h2>
+<div class="prof" id="prof"></div>
+<button class="ghost" id="editBtn" type="button">기본 정보 바꾸기</button>
+</section>
+
+<section class="card full" data-main hidden>
+<h2>기록 백업<span>휴대폰을 바꾸거나 브라우저 기록을 지우기 전에</span></h2>
+<p class="note" style="margin:0 0 12px">기록은 이 휴대폰의 이 브라우저에만 저장돼요. 가끔 백업 파일을 저장해 두면, 새 휴대폰에서 불러와 그대로 이어 쓸 수 있어요.</p>
+<div class="fr st">
+<button class="ghost" id="bkSave" type="button">백업 파일 저장</button>
+<button class="ghost" id="bkLoad" type="button">백업 파일 불러오기</button>
+</div>
+<input type="file" id="bkFile" accept="application/json,.json" hidden>
+<div class="msg" id="bkMsg"></div>
+</section>
+</div>
+
+<details>
+<summary>예상 농도는 이렇게 계산했어요</summary>
+<ul>
+<li>모델: 1차 피하흡수가 있는 2-compartment 모델 (Schneck and Urva 2024, FDA 임상약리 심사 자료의 최종 popPK 모델). 여러 번 맞은 주사는 각 주사의 곡선을 더하는 중첩(superposition)으로 계산해요.</li>
+<li>70 kg 기준 parameter: ka 0.0373 /h, CL 0.0329 L/h, Q 0.126 L/h, Vc 2.47 L, Vp 3.98 L, F 66%.</li>
+<li>체중 보정: CL과 Q는 (체중/70)^0.8, Vc와 Vp는 (FFM + 0.482 × fat mass)/70에 비례해요. FFM은 키, 성별, 최근 체중으로 Janmahasatian 식을 써서 계산해요. 체중이 줄면 CL이 줄어 같은 용량에서 농도가 조금 올라가요.</li>
+<li>Tmax는 보통 8~72시간, 반감기는 약 5일이라 4~5주 정도 매주 맞으면 정상상태에 가까워져요.</li>
+<li>Tirzepatide는 peptide라 단백분해로 제거되고, popPK 분석에서 신기능과 간기능 수치는 유의한 영향이 없었어요. 체중만 의미 있는 공변량이에요.</li>
+<li>기록하지 않은 예전 주사는 계산에 들어가지 않아요. 기록을 시작하기 전부터 맞고 있었다면 처음 몇 주는 실제보다 낮게 보여요.</li>
+<li>잊은 주사: 예정일부터 4일(96시간) 안이면 생각난 때 바로 맞고, 지났으면 건너뛰고 원래 요일에 맞아요. 요일을 바꿀 때는 두 주사 사이를 최소 3일 띄워요. 마운자로 허가사항 기준이에요.</li>
+<li>개인차가 커요. 곡선의 모양과 흐름을 보는 용도이고, 용량은 처방 의사와 상의해요.</li>
+</ul>
+<div class="ptab" id="ptab"></div>
+<p class="note">출처: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10962491/">Schneck K, Urva S. CPT Pharmacometrics Syst Pharmacol 2024;13:494-503</a>, <a href="https://www.accessdata.fda.gov/drugsatfda_docs/nda/2022/215866Orig1s000ClinPharmR.pdf">FDA NDA 215866 Clinical Pharmacology Review (2022)</a></p>
+</details>
+</main>
+<footer><div class="w">기록은 서버로 보내지 않고 이 휴대폰 브라우저에만 저장돼요. 그래서 같은 주소를 다른 사람이 열어도 서로의 기록은 보이지 않아요. 카카오톡 안에서 열지 말고 Chrome이나 Safari로 연 뒤 홈 화면에 추가해 두면 편하고 기록도 안전하게 남아요. 계산은 참고용이고 진료를 대신하지 않아요.</div></footer>
+
+<script>
+{
+const TZ='Asia/Seoul',DAY=86400000,HR=3600000,WK=['일','월','화','수','목','금','토'];
+const BELLY=[['abd-1','1','왼쪽 위'],['abd-2','2','오른쪽 위'],['abd-3','3','오른쪽 아래'],['abd-4','4','왼쪽 아래']];
+const OTHER=[['thigh-L','허벅지','왼쪽'],['thigh-R','허벅지','오른쪽'],['arm-L','팔 뒤쪽','왼쪽'],['arm-R','팔 뒤쪽','오른쪽']];
+const NEXT={'abd-1':'abd-2','abd-2':'abd-3','abd-3':'abd-4','abd-4':'abd-1','thigh-L':'thigh-R','thigh-R':'thigh-L','arm-L':'arm-R','arm-R':'arm-L'};
+const siteName=id=>{const b=BELLY.find(x=>x[0]===id);if(b)return`배 ${b[1]}번 (${b[2]})`;const o=OTHER.find(x=>x[0]===id);return o?`${o[1]} ${o[2]}`:(id||'-')};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let P=null,W=[],I=[],pick=null,doseTouched=false,PK=null,WG=null,editing=false,sex=null,noWrite=false;
+
+const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function kst(d=new Date()){const o={};for(const p of fmt.formatToParts(d))o[p.type]=p.value;return{date:`${o.year}-${o.month}-${o.day}`,local:`${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`}}
+const toMs=s=>Date.parse(s.length===10?s+'T00:00:00+09:00':s+':00+09:00');
+const addDays=(ds,n)=>kst(new Date(toMs(ds)+n*DAY+12*HR)).date;
+const dayDiff=(a,b)=>Math.round((toMs(b)-toMs(a))/DAY);
+const wdn=ds=>new Date(toMs(ds)+12*HR).getUTCDay();
+const wd=ds=>WK[wdn(ds)];
+const md=ds=>`${+ds.slice(5,7)}월 ${+ds.slice(8,10)}일`;
+const mdw=ds=>`${md(ds)} ${wd(ds)}요일`;
+const hm=s=>s.slice(11,16);
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+const sgn=x=>(x<=0?'':'+')+f1(x);
+const sorted=()=>[...W].sort((a,b)=>a.date<b.date?-1:1);
+const sortedI=()=>[...I].sort((a,b)=>a.at<b.at?-1:1);
+const H=()=>P?P.height:165,GOAL=()=>P?P.goalKg:0,BASE=()=>P?P.startKg:0,BDATE=()=>P?P.startDate:kst().date;
+const bmi=kg=>kg/((H()/100)**2);
+const nextWd=(from,w)=>{let d=from;for(let i=0;i<7&&wdn(d)!==w;i++)d=addDays(d,1);return d};
+
+/* PK */
+function pkp(Wt){const b=Wt/((H()/100)**2),ffm=P&&P.sex==='F'?9270*Wt/(8780+244*b):9270*Wt/(6680+216*b),fm=Wt-ffm,S=(ffm+0.482*fm)/70,sw=Math.pow(Wt/70,0.8);
+const p={CL:0.0329*sw,Q:0.126*sw,Vc:2.47*S,Vp:3.98*S,ka:0.0373,F:0.66,ffm,Wt};
+const k10=p.CL/p.Vc,k12=p.Q/p.Vc,k21=p.Q/p.Vp,s=k10+k12+k21,d=Math.sqrt(s*s-4*k10*k21);p.a=(s+d)/2;p.b=(s-d)/2;
+p.A=(k21-p.a)/((p.ka-p.a)*(p.b-p.a));p.B=(k21-p.b)/((p.ka-p.b)*(p.a-p.b));p.C=(k21-p.ka)/((p.a-p.ka)*(p.b-p.ka));return p}
+function c1(t,D,p){if(t<=0)return 0;return 1000*p.ka*p.F*D/p.Vc*(p.A*Math.exp(-p.a*t)+p.B*Math.exp(-p.b*t)+p.C*Math.exp(-p.ka*t))}
+const conc=(ms,doses,p)=>doses.reduce((s,d)=>s+c1((ms-d.ms)/HR,d.mg,p),0);
+function ssRange(D,p){let mx=0,mn=1e9;for(let t=19*168;t<=20*168;t+=1){let c=0;for(let k=0;k<20;k++)c+=c1(t-k*168,D,p);mx=Math.max(mx,c);mn=Math.min(mn,c)}return{mx,mn}}
+const curWeight=()=>{const s=sorted();return s.length?s[s.length-1].kg:BASE()};
+const curDose=()=>{const s=sortedI();return s.length?+s[s.length-1].mg:(P?+P.dose:5)};
+
+function trend(){const s=sorted();if(s.length<3)return null;const last=s[s.length-1].date;const r=s.filter(x=>dayDiff(x.date,last)<=21);
+if(r.length<3||dayDiff(r[0].date,last)<4)return null;const xs=r.map(x=>dayDiff(BDATE(),x.date)),ys=r.map(x=>x.kg);const n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+let sxy=0,sxx=0;for(let i=0;i<n;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sxx+=(xs[i]-mx)**2}const slope=sxy/sxx,ic=my-slope*mx;return{slope,ic,x0:xs[0],x1:xs[n-1],last}}
+
+/* injection status */
+function firstDue(){const today=kst().date,from=P.startDate>today?P.startDate:today;return nextWd(from,+P.weekday)}
+function injStatus(){const today=kst().date,s=sortedI(),last=s[s.length-1];
+const sug=last?(NEXT[last.site]||'abd-1'):'abd-1';
+if(!last){const d=firstDue();if(d===today)return{cls:'due',big:'오늘은 맞는 날이에요',sub:`${siteName(sug)}에 맞고, 아래에서 기록해 주세요.`,sug};
+const n=dayDiff(today,d);return{cls:'',big:`다음 주사 ${mdw(d)}`,sub:`${n===1?'내일이에요.':n+'일 남았어요.'} 아직 주사 기록이 없어요. 맞은 뒤 기록하면 다음 날짜를 알려 드려요.`,sug}}
+const ld=last.at.slice(0,10),due=addDays(ld,7),lastTxt=`지난번: ${mdw(ld)} ${hm(last.at)}, ${siteName(last.site)}, ${last.mg} mg.`;
+if(today<due){const n=dayDiff(today,due);return{cls:'',big:`다음 주사 ${mdw(due)}`,sub:`${n===1?'내일이에요':n+'일 남았어요'}. 다음 자리는 ${siteName(sug)}. ${lastTxt}`,sug}}
+if(today===due)return{cls:'due',big:'오늘은 맞는 날이에요',sub:`이번 자리는 ${siteName(sug)}. ${lastTxt}`,sug};
+const lateH=(Date.now()-toMs(due+'T'+hm(last.at)))/HR;
+if(lateH<=96){const left=Math.max(0,Math.floor(96-lateH));return{cls:'late',big:'예정일이 지났어요, 지금 맞아도 돼요',sub:`예정일은 ${mdw(due)}이었어요. 4일(96시간) 안이라 생각난 지금 맞으면 돼요. 약 ${left}시간 남았어요. 다음 주사와는 최소 3일 띄워요.`,sug}}
+let nx=due;while(nx<today)nx=addDays(nx,7);
+return{cls:'skip',big:'이번 주사는 건너뛰어요',sub:`예정일(${mdw(due)})에서 4일이 지났어요. 이번은 건너뛰고 원래 요일인 ${mdw(nx)}에 맞아요. 두 번 넘게 빠졌다면 처방 의사와 상의해요.`,sug}}
+
+/* rendering */
+function siteBtn(id,n,top,bot,cls,sug,last){const tag=id===sug?'<em class="sug">이번 차례</em>':last&&last.site===id?'<em class="last">지난번</em>':'';
+return`<button type="button" class="site ${cls}" data-s="${id}" aria-pressed="${pick===id}"><span class="n${n.length>1?' t':''}">${n}</span><span>${top}${bot?'<br>'+bot:''}${tag}</span></button>`}
+function renderSites(sug){const s=sortedI(),last=s[s.length-1];
+$('belly').innerHTML=BELLY.map(([id,n,nm])=>siteBtn(id,n,nm,'','s'+n,sug,last)).join('')+'<div class="navel"><i></i>배꼽<br>5 cm<br>피하기</div>';
+$('other').innerHTML=OTHER.map(([id,a,b])=>siteBtn(id,b==='왼쪽'?'왼':'오',a,b,'',sug,last)).join('')}
+function renderStatus(){if(!P)return;const st=injStatus();$('st').className='status '+st.cls;$('stBig').textContent=st.big;$('stSub').textContent=st.sub;
+if(!pick)pick=st.sug;renderSites(st.sug)}
+
+function renderHead(){const nm=P&&P.name?P.name:'';$('ttl').firstChild.textContent=nm?`${nm}님의 마운자로 기록`:'마운자로 기록장';document.title=nm?`${nm}님의 마운자로 기록`:'마운자로 기록장'}
+
+function renderKpis(){if(!P)return;const Wt=curWeight(),p=pkp(Wt),now=Date.now(),doses=I.map(d=>({ms:toMs(d.at),mg:+d.mg})).sort((a,b)=>a.ms-b.ms);
+const s=sorted(),l=s[s.length-1];
+$('kW').innerHTML=`${f1(Wt)}<small>kg</small>`;$('kWl').textContent=l?`최근 체중 (${md(l.date)})`:'시작 체중';
+$('kG').innerHTML=Wt<=GOAL()?'달성':`${f1(Wt-GOAL())}<small>kg</small>`;$('kGl').textContent=`목표 ${f1(GOAL())} kg까지`;
+$('kB').textContent=f1(bmi(Wt));
+$('kNow').innerHTML=doses.length?`${Math.round(conc(now,doses,p))}<small>ng/mL</small>`:'-';
+const D=curDose(),ss=ssRange(D,p);
+$('pkSub').textContent=`최근 체중 ${f1(Wt)} kg 기준 추정치예요. 실제 측정값이 아니에요. ${D} mg을 매주 맞을 때 정상상태 범위는 약 ${Math.round(ss.mn)}~${Math.round(ss.mx)} ng/mL. 그래프를 누르거나 손가락으로 밀어 보세요.`;
+$('ptab').innerHTML=[['CL',p.CL.toFixed(4)+' L/h'],['Q',p.Q.toFixed(3)+' L/h'],['Vc',p.Vc.toFixed(2)+' L'],['Vp',p.Vp.toFixed(2)+' L'],['ka',p.ka+' /h'],['F','66%'],['FFM (추정)',f1(p.ffm)+' kg'],['말기 반감기',f1(Math.log(2)/p.b/24)+'일']].map(([k,v])=>`<div><b class="num">${v}</b>${k}, 체중 ${f1(Wt)} kg 기준</div>`).join('')}
+
+function renderWeight(){if(!P)return;const s=sorted(),l=s[s.length-1],today=kst().date;
+const has=!!W.find(x=>x.date===today);$('wToday').hidden=has;$('wTodayLbl').textContent=has?'오늘 기록 완료':'';
+$('wEmpty').hidden=s.length>0;
+$('wList').innerHTML=[...s].reverse().map(x=>`<li><div><span class="v num">${f1(x.kg)} kg</span> <span class="d">${esc(md(x.date))} ${esc(wd(x.date))}${x.note?', '+esc(x.note):''}</span></div><span class="d num">${esc(sgn(x.kg-BASE()))}</span><button class="del" data-del="w" data-id="${esc(x.date)}">삭제</button></li>`).join('');
+const cur=l?l.kg:BASE(),chg=cur-BASE();$('nChg').textContent=l?`${sgn(chg)} kg`:'-';$('nChgL').textContent=`시작 ${f1(BASE())} kg 대비`;
+$('nBmi').textContent=f1(bmi(cur));$('nBmiL').textContent=`BMI (키 ${f1(H())} cm)`;
+const tr=trend();$('nWk').textContent=tr?`${sgn(tr.slope*7)} kg`:'-';
+const span=BASE()-GOAL(),pct=span>0?Math.max(0,Math.min(100,(BASE()-cur)/span*100)):0;$('gBar').style.width=pct+'%';$('gPct').textContent=`${Math.round(pct)}% 진행`;
+$('gS').textContent=`시작 ${f1(BASE())} kg`;$('gG').textContent=`목표 ${f1(GOAL())} kg`;
+const g=$('gTxt');
+if(!l)g.textContent='기록이 3일 이상 쌓이면 목표 도달 예상일을 계산해요.';
+else if(cur<=GOAL())g.innerHTML='<b>목표 체중에 도달했어요.</b>';
+else if(!tr)g.textContent=`목표까지 ${f1(cur-GOAL())} kg 남았어요. 4일 넘게 3번 이상 기록하면 예상 도달일을 계산해요.`;
+else if(tr.slope>=0)g.textContent=`목표까지 ${f1(cur-GOAL())} kg 남았어요. 최근 3주 추세로는 아직 줄어드는 게 보이지 않아요. 처음에는 수분 때문에 들쭉날쭉할 수 있어요.`;
+else{const fitLast=tr.ic+tr.slope*tr.x1,days=Math.ceil((fitLast-GOAL())/(-tr.slope)),eta=addDays(tr.last,days),wks=Math.round(days/7);
+g.innerHTML=`목표까지 ${esc(f1(cur-GOAL()))} kg 남았어요. 지금처럼 일주일에 ${esc(f1(-tr.slope*7))} kg씩 줄면 <b>${esc(eta.slice(0,4))}년 ${esc(md(eta))}</b> 무렵, 약 ${wks}주 뒤에 도달해요.`}}
+
+function renderInj(){const s=sortedI().reverse();$('iEmpty').hidden=s.length>0;
+$('iList').innerHTML=s.map(x=>`<li><div><span class="v">${esc(x.mg)} mg, ${esc(siteName(x.site))}</span> <span class="d">${esc(md(x.at.slice(0,10)))} ${esc(wd(x.at.slice(0,10)))} ${esc(hm(x.at))}${x.note?', '+esc(x.note):''}</span></div><span></span><button class="del" data-del="i" data-id="${esc(x.id)}">삭제</button></li>`).join('');
+if(!doseTouched)$('iDose').value=String(curDose())}
+
+function renderProf(){if(!P)return;$('prof').innerHTML=[['이름',P.name||'-'],['성별',P.sex==='F'?'여성':'남성'],['키',f1(P.height)+' cm'],['시작 체중',f1(P.startKg)+' kg'],['목표 체중',f1(P.goalKg)+' kg'],['지금 용량',P.dose+' mg'],['시작일',P.startDate.slice(0,4)+'년 '+md(P.startDate)],['주사 요일',WK[+P.weekday]+'요일']].map(([k,v])=>`<div><b>${esc(v)}</b>${k}</div>`).join('')}
+
+/* charts */
+function axisDates(x0,x1,step){const out=[];let d=x0;while(toMs(d)<=toMs(x1)){out.push(d);d=addDays(d,step)}return out}
+function drawPK(){if(!P)return;const svg=$('pkc'),w=svg.clientWidth||600,h=320,ml=46,mr=14,mt=16,mb=30;const Wt=curWeight(),p=pkp(Wt),now=Date.now();
+const real=I.map(d=>({ms:toMs(d.at),mg:+d.mg})).sort((a,b)=>a.ms-b.ms);
+const firstD=firstDue();
+const base=real.length?real:[{ms:toMs(firstD+'T09:00'),mg:curDose(),plan:1}];
+const lastD=base[base.length-1],start=Math.min(base[0].ms-DAY,real.length?Infinity:now-DAY),end=Math.max(now+8*DAY,start+35*DAY);
+const fut=[...base];for(let t=lastD.ms+7*DAY;t<=end;t+=7*DAY)if(t>now-DAY||!real.length)fut.push({ms:t,mg:lastD.mg,f:1});
+const ss=ssRange(lastD.mg,p);
+const N=Math.min(500,Math.max(160,Math.round(w)));const ptsR=[],ptsF=[];let ymax=ss.mx*1.15;
+const realEnd=real.length?Math.max(now,real[real.length-1].ms):start;
+for(let i=0;i<=N;i++){const t=start+(end-start)*i/N;const cf=conc(t,fut,p);ymax=Math.max(ymax,cf*1.1);ptsF.push([t,cf]);if(real.length&&t<=realEnd)ptsR.push([t,conc(t,real,p)])}
+const X=t=>ml+(t-start)/(end-start)*(w-ml-mr),Y=c=>mt+(1-c/ymax)*(h-mt-mb);
+const path=pts=>pts.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join('');
+let g=`<defs><linearGradient id="fillg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35e0b2" stop-opacity=".35"/><stop offset="1" stop-color="#35e0b2" stop-opacity="0"/></linearGradient><filter id="glow" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+const stp=ymax>1800?400:ymax>900?200:100;for(let v=0;v<=ymax;v+=stp)g+=`<line x1="${ml}" x2="${w-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(156,207,196,.18)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+g+=`<text x="${ml-6}" y="${mt-4}" text-anchor="end">ng/mL</text>`;
+g+=`<rect x="${ml}" width="${w-ml-mr}" y="${Y(ss.mx)}" height="${Y(ss.mn)-Y(ss.mx)}" fill="#35e0b2" opacity=".17"/><line x1="${ml}" x2="${w-mr}" y1="${Y(ss.mx)}" y2="${Y(ss.mx)}" stroke="#35e0b2" stroke-opacity=".85" stroke-width="1.5" stroke-dasharray="5 4"/><line x1="${ml}" x2="${w-mr}" y1="${Y(ss.mn)}" y2="${Y(ss.mn)}" stroke="#35e0b2" stroke-opacity=".85" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+const tag=(y,t)=>`<rect x="${w-mr-118}" y="${y-11}" width="114" height="18" rx="9" fill="#35e0b2"/><text x="${w-mr-61}" y="${y+2}" text-anchor="middle" style="fill:#04231f;font-weight:600">${t}</text>`;
+g+=tag(Y(ss.mx)-12,`Cmax,ss ${Math.round(ss.mx)}`)+tag(Y(ss.mn)+14,`Cmin,ss ${Math.round(ss.mn)}`)+`<text x="${ml+8}" y="${(Y(ss.mx)+Y(ss.mn))/2+4}" style="fill:#35e0b2;font-weight:600">정상상태 범위</text>`;
+const span=(end-start)/DAY,stepD=span>70?14:7;const d0=kst(new Date(start)).date;
+for(const d of axisDates(addDays(d0,1),kst(new Date(end)).date,stepD)){const x=X(toMs(d));if(x<ml+10||x>w-mr-10)continue;g+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${h-mb}" stroke="rgba(156,207,196,.08)"/><text x="${x}" y="${h-10}" text-anchor="middle">${+d.slice(5,7)}/${+d.slice(8,10)}</text>`}
+g+=`<path d="${path(ptsF)}" fill="none" stroke="#35e0b2" stroke-width="2" stroke-dasharray="6 5" opacity="${real.length?.55:.85}"/>`;
+if(ptsR.length){g+=`<path d="${path(ptsR)}L${X(ptsR[ptsR.length-1][0])},${Y(0)}L${X(ptsR[0][0])},${Y(0)}Z" fill="url(#fillg)"/><path d="${path(ptsR)}" fill="none" stroke="#35e0b2" stroke-width="3" filter="url(#glow)"/>`}
+for(const d of fut){const x=X(d.ms);if(x<ml||x>w-mr)continue;g+=`<path d="M${x-5},${h-mb} l5,-9 l5,9z" fill="${d.f||d.plan?'rgba(156,207,196,.45)':'#35e0b2'}"/>`}
+if(now>=start&&now<=end){const x=X(now),c=conc(now,real,p);g+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${h-mb}" stroke="#ff5a3c" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+if(real.length)g+=`<circle class="nowdot" cx="${x}" cy="${Y(c)}" r="11" fill="#ff5a3c" opacity=".35"/><circle cx="${x}" cy="${Y(c)}" r="5.5" fill="#ff5a3c" stroke="#072b2a" stroke-width="2"/>`;
+g+=`<text x="${x+6}" y="${mt+10}" style="fill:#ff5a3c">지금</text>`}
+if(!real.length)g+=`<text x="${ml+8}" y="${mt+28}" style="fill:#eafff8">${md(firstD)} 09시부터 ${curDose()} mg을 맞는다고 가정한 미리보기</text>`;
+g+=`<g id="pkH" style="display:none"><line id="pkHl" y1="${mt}" y2="${h-mb}" stroke="#eafff8" stroke-opacity=".6"/><circle id="pkHc" r="6" fill="#072b2a" stroke="#35e0b2" stroke-width="2.5"/></g>`;
+svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=g;
+PK={w,h,ml,mr,start,end,X,Y,real,fut,p,ss,realEnd}}
+
+function drawW(){if(!P)return;const svg=$('wc'),w=svg.clientWidth||600,h=320,ml=42,mr=16,mt=16,mb=30;
+const s=sorted();const pts=[{date:BDATE(),kg:BASE(),base:1},...s].sort((a,b)=>a.date<b.date?-1:1);
+const tr=trend(),today=kst().date;let xEnd=addDays(today,14),eta=null;
+if(tr&&tr.slope<0){const fitLast=tr.ic+tr.slope*tr.x1,days=Math.ceil((fitLast-GOAL())/(-tr.slope));eta=addDays(tr.last,Math.min(days,365));if(eta>xEnd)xEnd=eta}
+const x0=pts[0].date,span=Math.max(7,dayDiff(x0,xEnd));
+let lo=GOAL()-1,hi=BASE()+1;for(const q of pts){lo=Math.min(lo,q.kg-1);hi=Math.max(hi,q.kg+1)}
+const X=d=>ml+dayDiff(x0,d)/span*(w-ml-mr),Y=k=>mt+(hi-k)/(hi-lo)*(h-mt-mb);const off=dayDiff(x0,BDATE()),Xn=n=>ml+(n+off)/span*(w-ml-mr);
+let g='';const stp=(hi-lo)>32?8:(hi-lo)>16?4:2;for(let v=Math.ceil(lo/stp)*stp;v<=hi;v+=stp)g+=`<line x1="${ml}" x2="${w-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+g+=`<rect x="${ml}" y="${Y(GOAL())}" width="${w-ml-mr}" height="${Math.max(0,Y(lo)-Y(GOAL()))}" fill="var(--coral)" opacity=".06"/><line x1="${ml}" x2="${w-mr}" y1="${Y(GOAL())}" y2="${Y(GOAL())}" stroke="var(--coral)" stroke-width="2"/><text x="${ml+6}" y="${Y(GOAL())-6}" style="fill:var(--coral)">목표 ${f1(GOAL())}</text>`;
+const stepD=span>150?30:span>60?14:7;for(const d of axisDates(x0,xEnd,stepD)){const x=X(d);g+=`<text x="${x}" y="${h-10}" text-anchor="middle">${+d.slice(5,7)}/${+d.slice(8,10)}</text>`}
+for(const d of I){const x=X(d.at.slice(0,10));if(x>=ml&&x<=w-mr)g+=`<line x1="${x}" x2="${x}" y1="${h-mb}" y2="${h-mb-12}" stroke="var(--amber)" stroke-width="3" stroke-linecap="round"/>`}
+if(pts.length>1)g+=`<path d="${pts.map((q,i)=>(i?'L':'M')+X(q.date)+','+Y(q.kg)).join('')}" fill="none" stroke="var(--ink)" stroke-opacity=".25" stroke-width="1.5"/>`;
+if(tr){g+=`<path d="M${Xn(tr.x0)},${Y(tr.ic+tr.slope*tr.x0)}L${Xn(tr.x1)},${Y(tr.ic+tr.slope*tr.x1)}" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
+if(eta){const xe=dayDiff(BDATE(),eta);g+=`<path d="M${Xn(tr.x1)},${Y(tr.ic+tr.slope*tr.x1)}L${Xn(xe)},${Y(Math.max(GOAL(),tr.ic+tr.slope*xe))}" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/><circle cx="${Xn(xe)}" cy="${Y(GOAL())}" r="7" fill="var(--coral)"/><text x="${Math.min(w-mr-4,Xn(xe))}" y="${Y(GOAL())+22}" text-anchor="end" style="fill:var(--ink)">${md(eta)} 예상</text>`}}
+g+=pts.map(q=>`<circle cx="${X(q.date)}" cy="${Y(q.kg)}" r="${q.base?6:5}" fill="${q.base?'var(--card)':'var(--ink)'}" stroke="var(--ink)" stroke-width="2"/>`).join('');
+g+=`<text x="${X(BDATE())+9}" y="${Y(BASE())-9}">시작 ${f1(BASE())}</text>`;
+const tx=X(today);if(tx<=w-mr&&tx>=ml)g+=`<line x1="${tx}" x2="${tx}" y1="${mt}" y2="${h-mb}" stroke="var(--mut)" stroke-dasharray="2 4"/><text x="${tx+4}" y="${mt+10}">오늘</text>`;
+g+=`<g id="wR" style="display:none"><rect id="wRr" y="${mt}" height="${h-mt-mb}" fill="var(--acc)" opacity=".12"/><line id="wRa" y1="${mt}" y2="${h-mb}" stroke="var(--acc)" stroke-width="1.5"/><line id="wRb" y1="${mt}" y2="${h-mb}" stroke="var(--acc)" stroke-width="1.5"/><circle id="wRca" r="7" fill="var(--card)" stroke="var(--acc)" stroke-width="3"/><circle id="wRcb" r="7" fill="var(--card)" stroke="var(--acc)" stroke-width="3"/></g>`;
+g+=`<circle id="wHc" r="9" fill="none" stroke="var(--acc)" stroke-width="3" style="display:none"/>`;
+svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=g;
+WG={w,h,pts:pts.map(q=>({...q,x:X(q.date),y:Y(q.kg)}))}}
+
+/* hover and touch */
+function place(tip,box,svg,x,y,vw){const r=svg.getBoundingClientRect(),br=box.getBoundingClientRect(),sc=r.width/vw;
+let left=r.left-br.left+x*sc+14,top=r.top-br.top+y*sc-20;tip.hidden=false;const tw=tip.offsetWidth;if(left+tw>br.width-4)left=r.left-br.left+x*sc-tw-14;
+tip.style.left=Math.max(0,left)+'px';tip.style.top=Math.max(0,top)+'px'}
+function vx(svg,e,vw){const r=svg.getBoundingClientRect();return(e.clientX-r.left)*vw/r.width}
+const dur=h=>{const d=Math.floor(h/24),hh=Math.floor(h%24);return d?`${d}일 ${hh}시간`:`${hh}시간`};
+function pkHover(e){if(!PK)return;const svg=$('pkc'),x=Math.max(PK.ml,Math.min(PK.w-PK.mr,vx(svg,e,PK.w)));
+const t=PK.start+(x-PK.ml)/(PK.w-PK.ml-PK.mr)*(PK.end-PK.start);const useReal=PK.real.length&&t<=PK.realEnd;const src=useReal?PK.real:PK.fut;const c=conc(t,src,PK.p),y=PK.Y(c);
+const hg=$('pkH');if(!hg)return;hg.style.display='';$('pkHl').setAttribute('x1',x);$('pkHl').setAttribute('x2',x);$('pkHc').setAttribute('cx',x);$('pkHc').setAttribute('cy',y);
+const k=kst(new Date(t)),prev=src.filter(d=>d.ms<=t).pop(),pct=Math.round(c/PK.ss.mx*100);
+$('pkTip').innerHTML=`<span class="t">${md(k.date)} (${wd(k.date)}) ${hm(k.local)}</span><b>${Math.round(c)} ng/mL</b>${prev?`마지막 주사 후 ${dur((t-prev.ms)/HR)}`:'주사 전'}<br><span class="t">정상상태 최고의 ${pct}%${useReal?'':', 7일 간격 가정'}</span>`;
+place($('pkTip'),$('pkBox'),svg,x,y,PK.w)}
+const nearest=x=>{let best=WG.pts[0];for(const q of WG.pts)if(Math.abs(q.x-x)<Math.abs(best.x-x))best=q;return best};
+function wHover(e){if(!WG||!WG.pts.length)return;const svg=$('wc'),x=vx(svg,e,WG.w);const best=nearest(x);
+if(Math.abs(best.x-x)>44){wOut();return}
+const r=$('wR');if(r)r.style.display='none';
+const c=$('wHc');if(!c)return;c.style.display='';c.setAttribute('cx',best.x);c.setAttribute('cy',best.y);const d=best.kg-BASE();
+$('wTip').innerHTML=`<span class="t">${md(best.date)} (${wd(best.date)})${best.base?', 시작':''}</span><b>${f1(best.kg)} kg</b>${best.base?'시작 체중':`시작 대비 ${sgn(d)} kg`}<br><span class="t">BMI ${f1(bmi(best.kg))}${best.note?', '+esc(best.note):''}</span>`;
+place($('wTip'),$('wBox'),svg,best.x,best.y,WG.w)}
+function wRange(a,b){if(a.date>b.date)[a,b]=[b,a];const g=$('wR');if(!g)return;$('wHc').style.display='none';g.style.display='';
+const d=b.kg-a.kg,pc=d/a.kg*100,days=dayDiff(a.date,b.date),down=d<0,col=d===0?'var(--mut)':down?'var(--acc)':'var(--coral)';
+$('wRr').setAttribute('x',a.x);$('wRr').setAttribute('width',Math.max(0,b.x-a.x));$('wRr').setAttribute('fill',col);
+for(const[l,c,q]of[['wRa','wRca',a],['wRb','wRcb',b]]){$(l).setAttribute('x1',q.x);$(l).setAttribute('x2',q.x);$(l).setAttribute('stroke',col);$(c).setAttribute('cx',q.x);$(c).setAttribute('cy',q.y);$(c).setAttribute('stroke',col)}
+const t=$('wTip');t.innerHTML=`<span class="t">${md(a.date)} → ${md(b.date)}, ${days}일</span><b style="color:${col}">${sgn(d)} kg</b>${d===0?'변화 없음':`${f1(Math.abs(pc))}% ${down?'감소':'증가'}`}<br><span class="t">${f1(a.kg)} → ${f1(b.kg)} kg${days>=7?`, 일주일에 ${sgn(d/days*7)} kg`:''}</span>`;
+place(t,$('wBox'),$('wc'),b.x,Math.min(a.y,b.y),WG.w)}
+let wDrag=null;
+function pkOut(){$('pkTip').hidden=true;const g=$('pkH');if(g)g.style.display='none'}
+function wOut(){$('wTip').hidden=true;const c=$('wHc');if(c)c.style.display='none';const r=$('wR');if(r)r.style.display='none'}
+{const s=$('pkc');s.addEventListener('pointermove',pkHover);s.addEventListener('pointerdown',pkHover);s.addEventListener('pointerleave',pkOut)}
+{const s=$('wc');
+s.addEventListener('pointerdown',e=>{if(!WG||!WG.pts.length)return;wDrag={a:nearest(vx(s,e,WG.w))};try{s.setPointerCapture(e.pointerId)}catch(_){}wHover(e)});
+s.addEventListener('pointermove',e=>{if(!WG||!WG.pts.length)return;if(wDrag){const b=nearest(vx(s,e,WG.w));if(b!==wDrag.a){wDrag.moved=true;wRange(wDrag.a,b);return}if(wDrag.moved)return}wHover(e)});
+const end=()=>{wDrag=null};s.addEventListener('pointerup',end);s.addEventListener('pointercancel',()=>{wDrag=null;wOut()});
+s.addEventListener('pointerleave',()=>{if(!wDrag)wOut()})}
+
+function showMain(on){for(const el of document.querySelectorAll('[data-main]'))el.hidden=!on}
+function renderAll(){renderHead();if(!P)return;renderStatus();renderKpis();renderWeight();renderInj();renderProf();drawPK();drawW()}
+const ro=new ResizeObserver(()=>{drawPK();drawW()});ro.observe($('pkc'));ro.observe($('wc'));
+
+/* setup form */
+function setSex(v){sex=v;for(const b of $('sSex').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===v))}
+$('sSex').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)setSex(b.dataset.v)});
+let wdTouched=false;$('sWd').addEventListener('change',()=>{wdTouched=true});
+$('sS').addEventListener('change',()=>{const v=$('sS').value;if(v&&!wdTouched)$('sWd').value=String(wdn(v))});
+function openSetup(edit){editing=edit;$('setup').hidden=false;$('sCancel').hidden=!edit;
+$('suTitle').firstChild.textContent=edit?'기본 정보 바꾸기':'처음 오셨네요, 기본 정보를 넣어 주세요';
+$('sBtn').textContent=edit?'바꾼 내용 저장':'저장하고 시작하기';setMsg('sMsg','');
+if(edit&&P){$('sName').value=P.name||'';setSex(P.sex);$('sH').value=P.height;$('sW').value=P.startKg;$('sG').value=P.goalKg;$('sD').value=String(P.dose);$('sS').value=P.startDate;$('sWd').value=String(P.weekday);wdTouched=true}
+else{const t=kst().date;if(!$('sS').value)$('sS').value=t;if(!wdTouched)$('sWd').value=String(wdn($('sS').value));if(!$('sD').value)$('sD').value='2.5'}
+if(edit)$('setup').scrollIntoView({behavior:'smooth',block:'start'})}
+$('editBtn').addEventListener('click',()=>openSetup(true));
+$('sCancel').addEventListener('click',()=>{$('setup').hidden=true;editing=false});
+function setMsg(id,t,kind){const m=$(id);m.textContent=t;m.className='msg'+(kind?' '+kind:'')}
+function failMsg(id){setMsg(id,'저장하지 못했어요. 이 브라우저가 저장을 막고 있을 수 있어요(시크릿 모드 등). Chrome이나 Safari 일반 창에서 열어 주세요.','err')}
+$('sf').addEventListener('submit',e=>{e.preventDefault();
+const h=parseFloat($('sH').value),sw=parseFloat($('sW').value),gw=parseFloat($('sG').value),sd=$('sS').value,dose=parseFloat($('sD').value),wk=+$('sWd').value,name=$('sName').value.trim();
+if(!sex){setMsg('sMsg','성별을 골라 주세요. 약 농도 계산에 써요.','err');return}
+if(!(h>=120&&h<=220)){setMsg('sMsg','키를 cm로 넣어 주세요. 예: 160','err');return}
+if(!(sw>=30&&sw<=250)||!(gw>=30&&gw<=250)){setMsg('sMsg','체중을 kg로 넣어 주세요.','err');return}
+if(gw>=sw){setMsg('sMsg','목표 체중은 시작 체중보다 낮게 넣어 주세요.','err');return}
+if(!/^\d{4}-\d\d-\d\d$/.test(sd)){setMsg('sMsg','시작일을 골라 주세요.','err');return}
+const d={name,sex,height:Math.round(h*10)/10,startKg:Math.round(sw*10)/10,goalKg:Math.round(gw*10)/10,dose,startDate:sd,weekday:wk,at:new Date().toISOString()};
+try{store.d.profile=d;store.save();setMsg('sMsg','저장했어요.','ok');$('setup').hidden=true;editing=false;load();window.scrollTo({top:0,behavior:'smooth'})}catch(err){failMsg('sMsg')}});
+
+/* record forms */
+const now0=kst();$('wDate').value=now0.date;$('wDate').max=now0.date;$('iAt').value=now0.local;
+$('iDose').addEventListener('change',()=>{doseTouched=true});
+function sitesClick(e){const b=e.target.closest('[data-s]');if(!b)return;pick=b.dataset.s;renderStatus()}
+$('belly').addEventListener('click',sitesClick);$('other').addEventListener('click',sitesClick);
+$('wf').addEventListener('submit',e=>{e.preventDefault();
+const date=$('wDate').value,kg=Math.round(parseFloat($('wKg').value)*10)/10,note=$('wNote').value.trim();if(!date||!(kg>30&&kg<250)){setMsg('wMsg','날짜와 체중을 확인해 주세요.','err');return}
+try{const d={date,kg,at:new Date().toISOString()};if(note)d.note=note;store.d.weights[date]=d;store.save();setMsg('wMsg',`${md(date)} ${f1(kg)} kg 저장했어요.`,'ok');$('wKg').value='';$('wNote').value='';load()}catch(err){failMsg('wMsg')}});
+$('if').addEventListener('submit',e=>{e.preventDefault();
+const at=$('iAt').value.slice(0,16),mg=parseFloat($('iDose').value),note=$('iNote').value.trim();if(!at||!pick){setMsg('iMsg','시각과 자리를 골라 주세요.','err');return}
+const id=at.replace(':','').replace('T','_');try{const d={at,mg,site:pick};if(note)d.note=note;store.d.injections[id]=d;store.save();const nm=siteName(pick);$('iNote').value='';pick=null;doseTouched=false;load();setMsg('iMsg',`${md(at.slice(0,10))} ${hm(at)} ${nm} ${mg} mg 기록했어요.`,'ok')}catch(err){failMsg('iMsg')}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='정말 삭제';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='삭제'}},4000);return}
+try{delete store.d[b.dataset.del==='w'?'weights':'injections'][b.dataset.id];store.save();load()}catch(err){b.textContent='실패'}});
+
+/* data: this browser only */
+const clean={w:(id,d)=>{d=d||{};const kg=+d.kg,date=String(d.date||id);return(kg>0&&/^\d{4}-\d\d-\d\d$/.test(date))?{date,kg,note:d.note?String(d.note):''}:null},
+i:(id,d)=>{d=d||{};const at=String(d.at||''),mg=+d.mg;return(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(at)&&mg>0)?{id,at,mg,site:String(d.site||''),note:d.note?String(d.note):''}:null},
+p:d=>{if(!d)return null;const n=k=>+d[k];if(!(n('height')>0&&n('startKg')>0&&n('goalKg')>0&&/^\d{4}-\d\d-\d\d$/.test(String(d.startDate||''))))return null;
+return{name:d.name?String(d.name).slice(0,20):'',sex:d.sex==='F'?'F':'M',height:n('height'),startKg:n('startKg'),goalKg:n('goalKg'),dose:[2.5,5,7.5,10,12.5,15].includes(n('dose'))?n('dose'):2.5,startDate:String(d.startDate),weekday:Math.max(0,Math.min(6,Math.round(n('weekday'))||0))}}};
+function banner(t){$('offline').hidden=!t;if(t)$('offmsg').textContent=t}
+const KEY='mounjaro-log-v1';
+const store={d:{profile:null,weights:{},injections:{}},
+read(){try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&typeof o==='object')this.d={profile:o.profile||null,weights:o.weights||{},injections:o.injections||{}}}return true}catch(e){return false}},
+save(){localStorage.setItem(KEY,JSON.stringify(this.d))}};
+function load(){P=clean.p(store.d.profile);W=Object.entries(store.d.weights).map(([k,v])=>clean.w(k,v)).filter(Boolean);I=Object.entries(store.d.injections).map(([k,v])=>clean.i(k,v)).filter(Boolean);
+if(!P){showMain(false);$('st').className='status';$('stBig').textContent='처음 오셨네요';$('stSub').textContent='아래에 키, 체중, 목표, 용량을 넣으면 기록을 시작할 수 있어요.';if($('setup').hidden)openSetup(false)}
+else showMain(true);renderAll()}
+if(!store.read())banner('이 브라우저에서는 기록을 저장할 수 없어요. 시크릿 모드라면 일반 창에서, 카카오톡 안이라면 Chrome이나 Safari로 열어 주세요.');
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+window.addEventListener('storage',e=>{if(e.key===KEY){store.read();load()}});
+load();
+
+/* backup */
+$('bkSave').addEventListener('click',()=>{try{const blob=new Blob([JSON.stringify({app:'mounjaro-log',v:1,saved:new Date().toISOString(),...store.d},null,1)],{type:'application/json'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`마운자로기록_백업_${kst().date}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);setMsg('bkMsg','백업 파일을 저장했어요. 다운로드 폴더에 있어요.','ok')}catch(e){setMsg('bkMsg','백업 파일을 만들지 못했어요.','err')}});
+$('bkLoad').addEventListener('click',()=>$('bkFile').click());
+$('bkFile').addEventListener('change',async()=>{const f=$('bkFile').files[0];$('bkFile').value='';if(!f)return;
+try{const o=JSON.parse(await f.text());if(!o||o.app!=='mounjaro-log')throw 0;const p=clean.p(o.profile);if(!p)throw 0;
+const nw=Object.keys(o.weights||{}).length,ni=Object.keys(o.injections||{}).length;
+store.d={profile:o.profile,weights:o.weights||{},injections:o.injections||{}};store.save();load();setMsg('bkMsg',`백업을 불러왔어요. 체중 ${nw}개, 주사 ${ni}개.`,'ok')}catch(e){setMsg('bkMsg','이 파일은 마운자로 기록 백업 파일이 아니에요.','err')}});
+setInterval(()=>{if(P){renderStatus();renderKpis();drawPK()}},5*60000);
+}
+</script>
+</body></html>
